@@ -38,7 +38,7 @@ public class NightListeners implements Listener {
 		if (e.getWorldData().getSettings().getBoolean(ConfigHelper.WorldSettingKey.HEAL_VILLAGERS)) {
 			for (LivingEntity le : e.getWorld().getLivingEntities()) {
 				if (le instanceof Villager) {
-					AttributeInstance attr = le.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+					AttributeInstance attr = le.getAttribute(Attribute.MAX_HEALTH);
 					if (attr != null) {
 						le.setHealth(attr.getValue());
 						e.getWorld().spawnParticle(Particle.HEART, le.getLocation(), 1);

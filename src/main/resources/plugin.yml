@@ -1,7 +1,7 @@
 name: SmoothSleep
 version: ${project.version}
 main: com.luffbox.smoothsleep.SmoothSleep
-api-version: 1.13
+api-version: '1.21'
 prefix: SS
 softdepend: [Essentials,CMI,PlaceholderAPI]
 authors: [OffLuffy]

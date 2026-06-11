@@ -10,3 +10,23 @@ https://www.spigotmc.org/resources/smoothsleep.32043/
 Please post bug reports and feature requests in the Spigot discussion thread!
 
 https://www.spigotmc.org/threads/smoothsleep.194674/
+
+---
+
+### Requirements
+
+- **Server:** PaperMC `26.1.x` (or a Paper fork such as Purpur)
+- **Java:** 25 or newer
+
+### Building
+
+This is a standard Maven project. With JDK 25 installed:
+
+```
+mvn clean package
+```
+
+The shaded plugin jar is produced at `target/smoothsleep-<version>.jar`.
+
+Optional integrations (EssentialsX, PlaceholderAPI, CMI) are detected at runtime;
+none of them are required to build or run the plugin.
