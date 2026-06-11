@@ -4,9 +4,7 @@ import com.luffbox.smoothsleep.lib.ConfigHelper;
 import com.luffbox.smoothsleep.lib.LoggablePlugin;
 import com.luffbox.smoothsleep.lib.Purgeable;
 import com.luffbox.smoothsleep.lib.actionbar.ActionBarHelper;
-import com.luffbox.smoothsleep.lib.actionbar.NmsActionBarHelper;
 import com.luffbox.smoothsleep.lib.actionbar.PaperActionHelper;
-import com.luffbox.smoothsleep.lib.actionbar.SpigotActionBarHelper;
 import com.luffbox.smoothsleep.lib.hooks.*;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -36,7 +34,7 @@ public class DataStore implements Purgeable {
 		Plugin ess = pl.getServer().getPluginManager().getPlugin("Essentials");
 		Plugin cmi = pl.getServer().getPluginManager().getPlugin("CMI");
 		if (ess != null && ess.isEnabled()) { userHelper = new EssUserHelper(pl); }
-		else if (cmi != null && cmi.isEnabled()) { userHelper = new CmiUserHelper(pl); }
+		else if (cmi != null && cmi.isEnabled()) { userHelper = createCmiUserHelper(); }
 		else if (SmoothSleep.serverType == LoggablePlugin.ServerType.PURPUR) { userHelper = new PurpurUserHelper(); }
 		else { userHelper = new DefUserHelper(); }
 
@@ -45,23 +43,21 @@ public class DataStore implements Purgeable {
 			placeholders = new PlaceholderAPIHelper(pl);
 		} else { placeholders = new DefPlaceholderHelper(pl); }
 
-		switch (SmoothSleep.serverType) {
-			case BUKKIT:
-				SmoothSleep.logDebug("Not using Paper or Spigot, resorting to NMS method to send action bar");
-				actionBarHelper = new NmsActionBarHelper();
-				break;
-			case SPIGOT:
-				SmoothSleep.logDebug("Detected Spigot, using Player#spigot()#sendMessage() to send action bar");
-				actionBarHelper = new SpigotActionBarHelper();
-				break;
-			case PAPER:
-			case PURPUR:
-				SmoothSleep.logDebug("Detected Paper, using Player#sendActionBar() to send action bar");
-				actionBarHelper = new PaperActionHelper();
-				break;
-		}
+		// SmoothSleep now requires Paper (or a Paper fork), so the Adventure-backed action bar is always available.
+		actionBarHelper = new PaperActionHelper();
 
 		SmoothSleep.logDebug("DataStore initialized");
+	}
+
+	// CMI is hooked reflectively so the plugin doesn't need a compile-time dependency on its API.
+	// If anything goes wrong setting up the hook, fall back to a sensible default rather than failing to load.
+	private UserHelper createCmiUserHelper() {
+		try {
+			return new CmiUserHelper(pl);
+		} catch (Throwable t) {
+			SmoothSleep.logWarning("Failed to hook into CMI (" + t.getMessage() + "), falling back to default user handling");
+			return SmoothSleep.serverType == LoggablePlugin.ServerType.PURPUR ? new PurpurUserHelper() : new DefUserHelper();
+		}
 	}
 
 	public void init() {

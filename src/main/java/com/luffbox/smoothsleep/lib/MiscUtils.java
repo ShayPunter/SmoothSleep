@@ -1,7 +1,6 @@
 package com.luffbox.smoothsleep.lib;
 
 import com.luffbox.smoothsleep.SmoothSleep;
-import org.apache.commons.lang.text.StrSubstitutor;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
@@ -9,8 +8,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -57,39 +54,6 @@ public class MiscUtils {
 	public static int ticksToMinutes(long ticks) { return (int) ((ticks % 1000) / 16.66); }
 	public static boolean ticksIsAM(long ticks) { return ticksTo24Hours(ticks) < 12; }
 
-	public static void nmsActionBar(Player player, String message) {
-		String nmsver = SmoothSleep.nmsver;
-
-		try {
-			Class<?> craftPlayerClass = Class.forName("org.bukkit.craftbukkit." + nmsver + ".entity.CraftPlayer");
-			Object craftPlayer = craftPlayerClass.cast(player);
-			Object packet;
-			Class<?> packetPlayOutChatClass = Class.forName("net.minecraft.server." + nmsver + ".PacketPlayOutChat");
-			Class<?> packetClass = Class.forName("net.minecraft.server." + nmsver + ".Packet");
-			Class<?> chatComponentTextClass = Class.forName("net.minecraft.server." + nmsver + ".ChatComponentText");
-			Class<?> iChatBaseComponentClass = Class.forName("net.minecraft.server." + nmsver + ".IChatBaseComponent");
-			try {
-				Class<?> chatMessageTypeClass = Class.forName("net.minecraft.server." + nmsver + ".ChatMessageType");
-				Object[] chatMessageTypes = chatMessageTypeClass.getEnumConstants();
-				Object chatMessageType = null;
-				for (Object obj : chatMessageTypes) { if (obj.toString().equals("GAME_INFO")) { chatMessageType = obj; } }
-				Object chatCompontentText = chatComponentTextClass.getConstructor(new Class<?>[]{String.class}).newInstance(message);
-				packet = packetPlayOutChatClass.getConstructor(new Class<?>[]{iChatBaseComponentClass, chatMessageTypeClass}).newInstance(chatCompontentText, chatMessageType);
-			} catch (ClassNotFoundException cnfe) {
-				Object chatCompontentText = chatComponentTextClass.getConstructor(new Class<?>[]{String.class}).newInstance(message);
-				packet = packetPlayOutChatClass.getConstructor(new Class<?>[]{iChatBaseComponentClass, byte.class}).newInstance(chatCompontentText, (byte) 2);
-			}
-			Method craftPlayerHandleMethod = craftPlayerClass.getDeclaredMethod("getHandle");
-			Object craftPlayerHandle = craftPlayerHandleMethod.invoke(craftPlayer);
-			Field playerConnectionField = craftPlayerHandle.getClass().getDeclaredField("playerConnection");
-			Object playerConnection = playerConnectionField.get(craftPlayerHandle);
-			Method sendPacketMethod = playerConnection.getClass().getDeclaredMethod("sendPacket", packetClass);
-			sendPacketMethod.invoke(playerConnection, packet);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-	}
-
 	public static String trans(String s) {
 		if (s == null) return null;
 		s = translateAlternateColorCodes('&', s);
@@ -117,13 +81,13 @@ public class MiscUtils {
 	}
 	public static boolean near(double a, double b) { return Math.abs(a - b) < 0.0001f; }
 
-	public static StrSubstitutor sub(World w, Player p, int sc, int wc, double timescale, long ticksSlept, String nickname) {
+	public static Placeholders sub(World w, Player p, int sc, int wc, double timescale, long ticksSlept, String nickname) {
 		long worldTime = w.getTime();
 		long timeLived = p.getTicksLived();
 		long daysLived = timeLived / SmoothSleep.TICKS_PER_DAY;
 		long hrsLived = (timeLived  % SmoothSleep.TICKS_PER_DAY) / SmoothSleep.TICKS_PER_HOUR;
 		long minLived = (timeLived % SmoothSleep.TICKS_PER_DAY % SmoothSleep.TICKS_PER_HOUR) / SmoothSleep.TICKS_PER_MIN;
-		AttributeInstance mli = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+		AttributeInstance mli = p.getAttribute(Attribute.MAX_HEALTH);
 		double maxLife = mli == null ? 20 : mli.getValue();
 		Map<String, String> values = new LinkedHashMap<>(); // Linked to stay in order
 		values.put("12H",				MiscUtils.ticksTo12Hours(worldTime) + "");
@@ -160,7 +124,41 @@ public class MiscUtils {
 		values.put("FOOD",				String.format("%d", p.getFoodLevel()));
 		values.put("FOOD_PER",			String.format("%d%%", (int) (p.getFoodLevel() / 20.0 * 100)));
 		values.put("FOOD_BAR",			bar(p.getFoodLevel(), 20, 20));
-		return new StrSubstitutor(values, "{", "}");
+		return new Placeholders(values);
+	}
+
+	/**
+	 * A lightweight, dependency-free replacement for the old commons-lang {@code StrSubstitutor}, which is no
+	 * longer bundled with the server. Replaces {@code {KEY}} tokens with their mapped values, resolving
+	 * nested placeholders recursively (e.g. {@code {TIME_LIVED}} expands to a string containing other tokens).
+	 */
+	public static class Placeholders {
+		private static final Pattern TOKEN = Pattern.compile("\\{([A-Z0-9_]+)}");
+		private static final int MAX_DEPTH = 10; // Guard against cyclic placeholder definitions
+
+		private final Map<String, String> values;
+
+		public Placeholders(Map<String, String> values) { this.values = values; }
+
+		public String replace(String template) {
+			if (template == null) { return null; }
+			String result = template;
+			for (int depth = 0; depth < MAX_DEPTH; depth++) {
+				Matcher m = TOKEN.matcher(result);
+				StringBuffer sb = new StringBuffer(result.length());
+				boolean replaced = false;
+				while (m.find()) {
+					String value = values.get(m.group(1));
+					if (value == null) { continue; } // Leave unknown tokens untouched
+					replaced = true;
+					m.appendReplacement(sb, Matcher.quoteReplacement(value));
+				}
+				m.appendTail(sb);
+				result = sb.toString();
+				if (!replaced) { break; }
+			}
+			return result;
+		}
 	}
 
 	private static String bar(int val, int size, int seg) {

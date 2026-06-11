@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.net.URI;
 import java.net.URL;
 import java.util.Scanner;
 
@@ -21,10 +22,8 @@ public class LoggablePlugin extends JavaPlugin {
 	}
 
 	public enum ServerType { // More 'specific' server at the bottom
-		BUKKIT(null),
-		SPIGOT("org.bukkit.entity.Player$Spigot"),
-		PAPER("com.destroystokyo.paper.PaperConfig"),
-		PURPUR("net.pl3x.purpur.PurpurConfig");
+		PAPER(null),
+		PURPUR("org.purpurmc.purpur.PurpurConfig");
 
 		private final String classPath;
 		ServerType(String cp) { classPath = cp; }
@@ -34,14 +33,12 @@ public class LoggablePlugin extends JavaPlugin {
 	private static LoggablePlugin inst;
 	private String resourceId = null;
 
-	public static String nmsver;
-	public static ServerType serverType = ServerType.BUKKIT;
+	public static ServerType serverType = ServerType.PAPER;
 	public static boolean hasUpdate = false;
 
 	public LoggablePlugin() {
 		inst = this;
-		nmsver = Bukkit.getServer().getClass().getPackage().getName();
-		nmsver = nmsver.substring(nmsver.lastIndexOf(".") + 1);
+		// SmoothSleep targets Paper (and Paper forks). Detect the more specific fork if present.
 		for (ServerType st : ServerType.values()) {
 			logDebug("Checking if server is type: " + st.name());
 			if (st.getClassPath() != null && classExists(st.getClassPath())) {
@@ -61,7 +58,7 @@ public class LoggablePlugin extends JavaPlugin {
 	protected boolean checkUpdate() {
 		if (resourceId == null) { logDebug("No resource ID specified, skipping update check."); return false; }
 		try {
-			URL url = new URL("https://api.spigotmc.org/legacy/update.php?resource=" + resourceId);
+			URL url = URI.create("https://api.spigotmc.org/legacy/update.php?resource=" + resourceId).toURL();
 			Scanner s = new Scanner(url.openStream());
 			StringBuilder out = new StringBuilder();
 			while (s.hasNext()) { out.append(s.next()); }

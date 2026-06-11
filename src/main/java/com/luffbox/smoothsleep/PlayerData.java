@@ -125,7 +125,7 @@ public class PlayerData implements Purgeable {
 
 		if (isSleeping() || worldConf().getBoolean(HEAL_AWAKE)) {
 			if (!plr.hasPermission("smoothsleep.ignoreheal")) {
-				AttributeInstance mli = plr.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+				AttributeInstance mli = plr.getAttribute(Attribute.MAX_HEALTH);
 				double maxLife = mli == null ? 20 : mli.getValue();
 				while (timers.getHeal() >= worldConf().getInt(HEAL_TICKS)) {
 					timers.decHeal(worldConf().getInt(HEAL_TICKS));
@@ -249,8 +249,35 @@ public class PlayerData implements Purgeable {
 
 	public void setSleepTicks(long ticks) {
 		try {
-			Object nmsPlr = ReflectUtil.invokeMethod(plr, "getHandle");
-			ReflectUtil.setValue(nmsPlr, false, "sleepTicks", (int) ticks);
-		} catch (Exception e) { e.printStackTrace(); }
+			// CraftPlayer#getHandle() returns the underlying server player entity. The sleep timer lives on
+			// LivingEntity as 'sleepCounter' (Mojang mappings, used by modern Paper) - older builds called it
+			// 'sleepTicks'. There's no public API to set it, so we reach for the field reflectively.
+			Object nmsPlr = plr.getClass().getMethod("getHandle").invoke(plr);
+			if (!setIntField(nmsPlr, (int) ticks, "sleepCounter", "sleepTicks")) {
+				SmoothSleep.logDebug("Unable to locate sleep counter field on " + nmsPlr.getClass().getName());
+			}
+		} catch (Exception e) {
+			SmoothSleep.logDebug("Failed to set sleep ticks: " + e);
+		}
+	}
+
+	// Walks up the class hierarchy looking for an int field by any of the given names and sets it.
+	private static boolean setIntField(Object instance, int value, String... names) {
+		for (Class<?> c = instance.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+			for (String name : names) {
+				try {
+					java.lang.reflect.Field f = c.getDeclaredField(name);
+					if (f.getType() != int.class) { continue; }
+					f.setAccessible(true);
+					f.setInt(instance, value);
+					return true;
+				} catch (NoSuchFieldException ignored) {
+					// Try the next name / superclass
+				} catch (Exception e) {
+					return false;
+				}
+			}
+		}
+		return false;
 	}
 }
